@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Błażej — strony www na zamówienie</title>
+  <!--
+    INSTRUKCJA:
+    - Jeśli chcesz, żeby formularz wysyłał wiadomości przez Formspree:
+      1) Wejdź na https://formspree.io i utwórz formularz, skopiuj swój endpoint (coś jak https://formspree.io/f/maylname).
+      2) W zmiennej JS `FORMSPREE_ENDPOINT` poniżej wklej endpoint jako string, np:
+         const FORMSPREE_ENDPOINT = "https://formspree.io/f/maylname";
+      3) Formularz wtedy wyśle dane przez fetch i pokaże potwierdzenie.
+    - Jeśli nie chcesz używać Formspree, zostaw wartość pustą; wtedy po wysłaniu zostanie otwarty klient poczty (mailto) z wypełnioną treścią.
+  -->
+  <style>
+    :root{
+      --bg:#0b1220;
+      --panel: rgba(255,255,255,0.03);
+      --accent1:#7c5cff;
+      --accent2:#38c6ff;
+      --glass: rgba(255,255,255,0.03);
+      --text:#e6eef8;
+      --muted: rgba(230,238,248,0.7);
+      --card-shadow: 0 12px 30px rgba(2,6,23,0.6);
+      --radius:14px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;}
+    body{
+      background: radial-gradient(700px 300px at 10% 10%, rgba(124,92,255,0.09), transparent 6%),
+                  radial-gradient(600px 260px at 90% 90%, rgba(56,198,255,0.05), transparent 6%),
+                  var(--bg);
+      color:var(--text);
+      -webkit-font-smoothing:antialiased;
+      line-height:1.45;
+      overflow-x:hidden;
+    }
+    /* canvas particles covers whole background */
+    #particle-canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+
+    header{
+      position:relative;
+      z-index:2;
+      padding:72px 20px 40px;
+    }
+    .container{max-width:1100px;margin:0 auto;padding:0 20px}
+    .hero-grid{display:grid;grid-template-columns:1fr 360px;gap:32px;align-items:center}
+    .greet{font-size:44px;margin:0 0 12px;display:block;line-height:1.02}
+    .greet .name{background:linear-gradient(90deg,var(--accent1),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+    .subtitle{color:var(--muted);font-size:16px;margin:0 0 18px}
+    .skills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+    .pill{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:8px 12px;border-radius:999px;font-weight:700;font-size:13px;backdrop-filter: blur(6px);color:var(--text)}
+    .cta{display:flex;gap:12px;flex-wrap:wrap}
+    .btn{background:linear-gradient(90deg,var(--accent1),var(--accent2));color:#041827;padding:12px 18px;border-radius:12px;text-decoration:none;font-weight:800;box-shadow:0 10px 30px rgba(124,92,255,0.12);transition:transform .18s ease}
+    .btn:hover{transform:translateY(-4px)}
+    .card-quick{background:linear-gradient(90deg, rgba(56,198,255,0.03), rgba(124,92,255,0.03));padding:18px;border-radius:12px;box-shadow:var(--card-shadow)}
+    .small{font-size:13px;color:var(--muted)}
+
+    main{position:relative;z-index:2;padding-bottom:60px}
+
+    /* Sections */
+    section{margin-top:36px}
+    .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:18px;border-radius:var(--radius);box-shadow:var(--card-shadow);transition:transform .25s ease,box-shadow .25s}
+    .card:hover{transform:translateY(-8px)}
+    .card h3{margin:0 0 8px}
+    .card p{margin:0;color:var(--muted)}
+
+    /* portfolio */
+    .portfolio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+    .thumb{height:160px;border-radius:12px;background:linear-gradient(135deg,var(--accent1),var(--accent2));display:flex;align-items:center;justify-content:center;color:#021025;font-weight:800;box-shadow:0 18px 40px rgba(2,6,23,0.6);position:relative;overflow:hidden}
+    .thumb .fake-img{font-size:14px;color:rgba(2,6,23,0.44)}
+
+    /* testimonials */
+    .test-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+    .testimonial{padding:18px;border-radius:12px;background:var(--panel);box-shadow:0 10px 30px rgba(2,6,23,0.5)}
+
+    /* pricing */
+    .pricing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-top:18px}
+    .price-card{padding:18px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));text-align:center;box-shadow:var(--card-shadow)}
+    .price{font-size:28px;font-weight:900;margin:10px 0}
+    .features{list-style:none;padding:0;margin:12px 0}
+
+    /* contact */
+    .contact-grid{display:grid;grid-template-columns:1fr 380px;gap:20px}
+    label{display:block;font-weight:700;margin:8px 0 6px}
+    input[type="text"], input[type="email"], textarea{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:var(--text);resize:vertical}
+    textarea{min-height:120px}
+    .form-card{padding:18px;border-radius:12px;background:linear-gradient(90deg, rgba(56,198,255,0.03), rgba(124,92,255,0.03));box-shadow:var(--card-shadow)}
+    .muted{color:var(--muted);font-size:13px}
+
+    footer{margin-top:40px;padding:20px 0;text-align:center;color:var(--muted);font-size:13px}
+
+    /* reveal animation */
+    .reveal{opacity:0;transform:translateY(18px) scale(.99);transition:all .7s cubic-bezier(.2,.9,.2,1)}
+    .reveal.visible{opacity:1;transform:translateY(0) scale(1)}
+
+    /* micro interactions */
+    .pill-cta{display:inline-block;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,0.02);font-weight:800}
+
+    @media (max-width:920px){
+      .hero-grid{grid-template-columns:1fr}
+      .contact-grid{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+  <!-- Particle background -->
+  <canvas id="particle-canvas"></canvas>
+
+  <header>
+    <div class="container hero-grid">
+      <div>
+        <h1 class="greet">Hej, jestem <span class="name">Błażej</span></h1>
+        <p class="subtitle">Mam 13 lat i od roku tworzę strony na zamówienie — szybko, ładnie i responsywnie.</p>
+
+        <div class="skills reveal">
+          <span class="pill">HTML</span>
+          <span class="pill">CSS</span>
+          <span class="pill">JavaScript</span>
+          <span class="pill">React</span>
+          <span class="pill">DevHex</span>
+        </div>
+
+        <div style="margin-top:18px" class="reveal">
+          <a class="btn" href="#contact">Zamów teraz</a>
+          <a class="btn" href="#portfolio" style="background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--text);margin-left:8px">Zobacz portfolio</a>
+        </div>
+
+        <div style="margin-top:18px" class="small reveal">
+          Szybkie terminy • Nowoczesne animacje • Optymalizacja mobilna
+        </div>
+      </div>
+
+      <aside class="card-quick reveal">
+        <h3 style="margin:0 0 6px">Cennik (przykładowy)</h3>
+        <p class="muted" style="margin:0 0 12px">Wszystko można dostosować — podane ceny orientacyjne.</p>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>Start</strong><span class="small">200 zł</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>Standard</strong><span class="small">450 zł</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>Premium</strong><span class="small">900 zł</span>
+          </div>
+        </div>
+        <div style="margin-top:12px">
+          <a class="pill-cta" href="#contact">Poproś o wycenę</a>
+        </div>
+      </aside>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Oferta / wartości -->
+    <section class="cards reveal">
+      <div class="card">
+        <h3>Szybko</h3>
+        <p>Realizacje w krótkim czasie — proste landingi nawet w 1–3 dni (zależnie od zakresu).</p>
+      </div>
+      <div class="card">
+        <h3>Profesjonalnie</h3>
+        <p>Responsywne strony, animacje i optymalizacja pod urządzenia mobilne.</p>
+      </div>
+      <div class="card">
+        <h3>Dostosowanie</h3>
+        <p>Formularze, galerie, integracje — wszystko według Twoich potrzeb.</p>
+      </div>
+    </section>
+
+    <!-- Portfolio -->
+    <section id="portfolio" class="reveal">
+      <h2 style="margin-top:28px">Portfolio — przykłady</h2>
+      <p class="muted">Tu możesz dodać miniatury swoich prac. Kliknij, żeby zobaczyć podgląd.</p>
+      <div class="portfolio-grid" style="margin-top:12px">
+        <div class="thumb" title="Projekt: Sklep - demo">
+          <div>
+            <div style="font-size:18px">Sklep - demo</div>
+            <div class="fake-img" style="margin-top:6px">miniatura</div>
+          </div>
+        </div>
+        <div class="thumb" title="Projekt: Portfolio - demo">
+          <div>
+            <div style="font-size:18px">Portfolio - demo</div>
+            <div class="fake-img" style="margin-top:6px">miniatura</div>
+          </div>
+        </div>
+        <div class="thumb" title="Projekt: Landing - demo">
+          <div>
+            <div style="font-size:18px">Landing - demo</div>
+            <div class="fake-img" style="margin-top:6px">miniatura</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Opinie -->
+    <section class="reveal">
+      <h2 style="margin-top:36px">Opinie klientów</h2>
+      <div class="test-grid" style="margin-top:12px">
+        <div class="testimonial">
+          <strong>Anna K.</strong>
+          <p class="muted" style="margin:6px 0">"Szybka współpraca i super efekt — polecam!"</p>
+        </div>
+        <div class="testimonial">
+          <strong>Marcin R.</strong>
+          <p class="muted" style="margin:6px 0">"Profesjonalne podejście, wszystko responsywne." </p>
+        </div>
+        <div class="testimonial">
+          <strong>Kasia P.</strong>
+          <p class="muted" style="margin:6px 0">"Ładny design i szybkie poprawki." </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cennik bardziej rozbudowany -->
+    <section class="reveal">
+      <h2 style="margin-top:36px">Cennik — przykładowe pakiety</h2>
+      <p class="muted">Wszystkie pakiety zawierają responsywność i podstawową SEO.</p>
+      <div class="pricing-grid">
+        <div class="price-card">
+          <h3>Start</h3>
+          <div class="price">200 zł</div>
+          <ul class="features">
+            <li>1 strona / landing</li>
+            <li>Responsywność</li>
+            <li>Prosty formularz (mailto)</li>
+          </ul>
+          <div class="small muted">Idealne na szybki start</div>
+        </div>
+
+        <div class="price-card">
+          <h3>Standard</h3>
+          <div class="price">450 zł</div>
+          <ul class="features">
+            <li>Do 5 podstron</li>
+            <li>Animacje, galeria</li>
+            <li>Formularz z Formspree (opcjonalnie)</li>
+          </ul>
+          <div class="small muted">Najpopularniejszy wybór</div>
+        </div>
+
+        <div class="price-card">
+          <h3>Premium</h3>
+          <div class="price">900 zł</div>
+          <ul class="features">
+            <li>Kilka sekcji dynamicznych</li>
+            <li>Integracja (kontakt, Google Maps)</li>
+            <li>Optymalizacja i wsparcie 14 dni</li>
+          </ul>
+          <div class="small muted">Dla firm i rozbudowanych projektów</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Kontakt -->
+    <section id="contact" class="reveal" style="margin-top:36px">
+      <h2>Kontakt — napisz do mnie</h2>
+      <p class="muted">Podaj krótko co chcesz, a ja przygotuję wycenę.</p>
+
+      <div class="contact-grid" style="margin-top:12px">
+        <form id="contact-form" class="form-card" onsubmit="return handleFormSubmit(event)">
+          <label for="name">Imię</label>
+          <input id="name" name="name" type="text" required placeholder="Twoje imię">
+
+          <label for="email">E-mail</label>
+          <input id="email" name="email" type="email" required placeholder="twój@przyklad.pl">
+
+          <label for="message">Wiadomość</label>
+          <textarea id="message" name="message" required placeholder="Opisz krótko projekt (np. ile stron, funkcje)"></textarea>
+
+          <div style="margin-top:12px;display:flex;gap:10px;align-items:center">
+            <button class="btn" type="submit">Wyślij wiadomość</button>
+            <div id="form-status" class="small muted"></div>
+          </div>
+        </form>
+
+        <aside class="card-quick" style="height:100%;">
+          <h3 style="margin-top:0">Szybkie informacje</h3>
+          <p class="muted">Przykładowe czasy realizacji:</p>
+          <ul class="muted" style="padding-left:16px">
+            <li>Start: 1–3 dni</li>
+            <li>Standard: 4–10 dni</li>
+            <li>Premium: 10–21 dni</li>
+          </ul>
+          <p class="muted" style="margin-top:12px">Po wypełnieniu formularza skontaktuję się, aby doprecyzować szczegóły.</p>
+        </aside>
+      </div>
+    </section>
+
+    <footer>
+      <div class="small muted">© Błażej — strony www • Strona demo do edycji</div>
+    </footer>
+  </main>
+
+  <script>
+    /*********************
+     * USTAWIENIA (edytuj)
+     *********************/
+    // Jeśli chcesz użyć Formspree wklej swój endpoint tutaj (np. "https://formspree.io/f/xyzabc")
+    const FORMSPREE_ENDPOINT = ""; // <- tu wklej endpoint Formspree lub zostaw pusty dla mailto fallback
+
+    // Adres mailowy do mailto fallback (zamień na swój jeśli chcesz)
+    const CONTACT_EMAIL = "twoj-email@przyklad.pl";
+
+    /*********************
+     * Formularz (fetch do Formspree lub mailto fallback)
+     *********************/
+    const form = document.getElementById('contact-form');
+    const statusEl = document.getElementById('form-status');
+
+    async function handleFormSubmit(e){
+      e.preventDefault();
+      statusEl.textContent = "Wysyłanie...";
+      const data = {
+        name: form.name.value,
+        email: form.email.value,
+        message: form.message.value
+      };
+
+      if (FORMSPREE_ENDPOINT && FORMSPREE_ENDPOINT.includes("formspree.io")) {
+        try {
+          const resp = await fetch(FORMSPREE_ENDPOINT, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data)
+          });
+          if (resp.ok) {
+            statusEl.textContent = "Wysłano! Sprawdzę i odpiszę.";
+            form.reset();
+          } else {
+            statusEl.textContent = "Błąd wysyłki — spróbuj mailto.";
+            openMailto(data);
+          }
+        } catch (err) {
+          statusEl.textContent = "Błąd sieci — otwieram mailto.";
+          openMailto(data);
+        }
+      } else {
+        // fallback: otwórz klienta pocztowego
+        openMailto(data);
+        statusEl.textContent = "Otworzono klienta pocztowego. Jeśli nic się nie stało, skopiuj treść ręcznie.";
+      }
+      return false;
+    }
+
+    function openMailto(data){
+      const subject = encodeURIComponent("Zamówienie strony od " + data.name);
+      const body = encodeURIComponent("Imię: " + data.name + "\nE-mail: " + data.email + "\n\nWiadomość:\n" + data.message);
+      window.location.href = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`;
+    }
+
+    /*********************
+     * Scroll reveal (IntersectionObserver)
+     *********************/
+    const reveals = document.querySelectorAll('.reveal');
+    const observer = new IntersectionObserver((entries)=>{
+      entries.forEach(ent=>{
+        if(ent.isIntersecting) ent.target.classList.add('visible');
+      });
+    }, {threshold: 0.12});
+    reveals.forEach(r=>observer.observe(r));
+
+    /*********************
+     * Particle background (canvas)
+     *********************/
+    (function(){
+      const canvas = document.getElementById('particle-canvas');
+      const ctx = canvas.getContext('2d');
+      let w = canvas.width = innerWidth;
+      let h = canvas.height = innerHeight;
+      const DPR = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = w * DPR; canvas.height = h * DPR; canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+      ctx.scale(DPR, DPR);
+
+      const opts = {
+        count: Math.round((w*h)/60000), // density
+        maxRadius: 2.6,
+        speed: 0.3,
+        linkDist: 140
+      };
+      const particles = [];
+      function rand(min,max){ return Math.random()*(max-min)+min; }
+      function init(){
+        w = canvas.clientWidth; h = canvas.clientHeight;
+        particles.length = 0;
+        const cnt = Math.max(30, Math.min(120, opts.count));
+        for(let i=0;i<cnt;i++){
+          particles.push({
+            x: Math.random()*w,
+            y: Math.random()*h,
+            vx: rand(-opts.speed, opts.speed),
+            vy: rand(-opts.speed, opts.speed),
+            r: rand(0.6, opts.maxRadius),
+            alpha: rand(0.2, 0.92)
+          });
+        }
+      }
+      function resize(){
+        w = canvas.width = innerWidth;
+        h = canvas.height = innerHeight;
+        canvas.style.width = innerWidth + 'px';
+        canvas.style.height = innerHeight + 'px';
+        init();
+      }
+      window.addEventListener('resize', () => {
+        // small debounce
+        clearTimeout(window._pc_resize);
+        window._pc_resize = setTimeout(resize, 120);
+      });
+
+      let mouse = {x:-9999,y:-9999};
+      window.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+      window.addEventListener('mouseleave', e => { mouse.x = -9999; mouse.y = -9999; });
+
+      function step(){
+        ctx.clearRect(0,0,innerWidth,innerHeight);
+        // update
+        for(let p of particles){
+          p.x += p.vx;
+          p.y += p.vy;
+          // bounce
+          if(p.x < -10 || p.x > w+10) p.vx *= -1;
+          if(p.y < -10 || p.y > h+10) p.vy *= -1;
+
+          // draw
+          ctx.beginPath();
+          ctx.fillStyle = `rgba(124,92,255,${p.alpha})`;
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+          ctx.fill();
+        }
+
+        // links
+        for(let i=0;i<particles.length;i++){
+          for(let j=i+1;j<particles.length;j++){
+            const a = particles[i], b = particles[j];
+            const dx = a.x-b.x, dy = a.y-b.y;
+            const d = Math.sqrt(dx*dx+dy*dy);
+            if(d < opts.linkDist){
+              const alpha = (1 - d/opts.linkDist) * 0.18;
+              ctx.beginPath();
+              ctx.strokeStyle = `rgba(120,120,255,${alpha})`;
+              ctx.lineWidth = 1;
+              ctx.moveTo(a.x,a.y);
+              ctx.lineTo(b.x,b.y);
+              ctx.stroke();
+            }
+          }
+        }
+
+        // mouse attraction
+        if(mouse.x > -9000){
+          for(let p of particles){
+            const dx = p.x - mouse.x, dy = p.y - mouse.y;
+            const d = Math.sqrt(dx*dx+dy*dy);
+            if(d < 120){
+              p.vx += (dx/d) * 0.08;
+              p.vy += (dy/d) * 0.08;
+            }
+          }
+        }
+
+        requestAnimationFrame(step);
+      }
+
+      init();
+      step();
+    })();
+
+    /*********************
+     * Tiny typed intro (header)
+     *********************/
+    (function(){
+      const subtitle = document.querySelector('.subtitle');
+      if(!subtitle) return;
+      const phrases = [
+        "Mam 13 lat i od roku tworzę strony na zamówienie.",
+        "Szybkie terminy • Responsywne • ładny design",
+        "HTML • CSS • JavaScript — uczę się Reacta"
+      ];
+      let p = 0, i = 0, forward = true;
+      function tick(){
+        const str = phrases[p];
+        if(forward) {
+          i++;
+          if(i >= str.length){ forward = false; setTimeout(tick, 900); return; }
+        } else {
+          i--;
+          if(i <= 0){ forward = true; p = (p+1)%phrases.length; }
+        }
+        subtitle.textContent = str.slice(0,i);
+        setTimeout(tick, forward ? 30 : 20);
+      }
+      tick();
+    })();
+  </script>
+</body>
+</html>
